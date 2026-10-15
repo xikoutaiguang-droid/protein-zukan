@@ -5395,3 +5395,69 @@ function fixPriceLogHeader() {
   Logger.log(message);
   return message;
 }
+
+
+/**
+ * エクスプロージョン3kg（exp-whey-milkchoco-3000）の価格ログから、
+ * 別商品（スキムミルクプロテイン「SMP」）を拾っていた初期の行を探す。読むだけ。
+ *
+ * 8月27〜28日は、検索で「エクスプロージョン スキムミルクプロテイン SMP 3kg」を
+ * 誤って採用しており、総額5,499円（20gあたり52.6円）が記録されている。
+ * 8月29日から正しいWPCの出品に替わった。この誤った行が残っていると、
+ * 商品ページの価格推移グラフが「52.6円→131.3円」と急に跳ねて見える。
+ *
+ * 削除するときは applyCleanExpSmpRows() を使う。先にこの関数で対象を確認すること。
+ */
+function listExpSmpRows() {
+  return cleanExpSmpRows_(false);
+}
+
+/** 上の listExpSmpRows() で確認した行を、価格ログから削除する。 */
+function applyCleanExpSmpRows() {
+  return cleanExpSmpRows_(true);
+}
+
+function cleanExpSmpRows_(apply) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.PRICE_LOG_SHEET_NAME);
+  const lastRow = sheet.getLastRow();
+  const values = sheet.getRange(1, 1, lastRow, 13).getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('商品ID');
+  const nameCol = header.indexOf('楽天での商品名');
+  const atCol = header.indexOf('取得日時');
+
+  if (idCol === -1 || nameCol === -1 || header.indexOf('画像URL') === -1) {
+    const message = '中止しました: 見出し行が正しい並びではありません。先に fixPriceLogHeader() を実行してください。';
+    Logger.log(message);
+    return message;
+  }
+
+  const targets = [];
+
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    if (String(row[idCol]) !== 'exp-whey-milkchoco-3000') continue;
+    const name = String(row[nameCol]);
+    if (/スキムミルク|SMP/i.test(name)) targets.push(i + 1);
+  }
+
+  const lines = targets.map(function (r) {
+    const row = values[r - 1];
+    const at = row[atCol] instanceof Date ? Utilities.formatDate(row[atCol], 'Asia/Tokyo', 'yyyy-MM-dd HH:mm') : row[atCol];
+    return r + '行目: ' + at + ' | 価格 ' + row[header.indexOf('価格')] + ' | ' + String(row[nameCol]).slice(0, 50);
+  });
+
+  if (!apply) {
+    const message = '削除の対象（まだ削除していません）: ' + targets.length + ' 行\n' + lines.join('\n') +
+      '\n問題なければ applyCleanExpSmpRows() を実行してください。';
+    Logger.log(message);
+    return message;
+  }
+
+  // 行番号がずれないよう、下の行から消す。
+  targets.slice().sort(function (a, b) { return b - a; }).forEach(function (r) { sheet.deleteRow(r); });
+
+  const message = '削除しました: ' + targets.length + ' 行\n' + lines.join('\n') + '\n次に buildAllPages() を実行してください。';
+  Logger.log(message);
+  return message;
+}
