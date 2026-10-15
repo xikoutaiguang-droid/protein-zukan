@@ -5335,12 +5335,16 @@ function checkPriceLogHeader() {
 
 
 /**
- * 価格ログの見出し行（1行目）だけを、正しい並びに書き直す。
- * データ行には一切触らない。checkPriceLogHeader() で「安全」と出たときだけ動く。
+ * 価格ログの並びを直す。次の2つだけを書き換え、ほかの行には触らない。
  *
- * 直したあとは、価格を読むコード（readPriceHistory_）が「画像URL」
- * 「楽天での商品名」「ショップ名」を正しい列から読めるようになる。
- * サイトに反映するには、続けて buildAllPages() を実行する。
+ *   1. 古い並びの行（画像URLの列が無かった頃に追記された行）を、新しい並びに直す。
+ *      K列（商品名）とL列（ショップ名）を1列右へずらし、K列は空にする。
+ *      対象は「K列が画像URLではなく、L列が入っていて、M列が空」の行だけ。
+ *   2. 見出し行（1行目）を、正しい13列の並びに書き直す。
+ *
+ * 新しい並びでも古い並びでもない行が1行でもあれば、何も変更せずに中止する。
+ * 直したあとは、続けて buildAllPages() を実行するとサイトのショップ名の表示が直る。
+ * 何を直したかは、行番号と変更前の値をログに残す。
  */
 function fixPriceLogHeader() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.PRICE_LOG_SHEET_NAME);
@@ -5348,26 +5352,45 @@ function fixPriceLogHeader() {
   const values = sheet.getRange(1, 1, lastRow, Math.max(sheet.getLastColumn(), 13)).getValues();
 
   function isImageUrl(v) { return /^https?:\/\/.*(thumbnail|image)/i.test(String(v)); }
+  function has(v) { return String(v === null || v === undefined ? '' : v).trim() !== ''; }
 
-  let bad = 0;
+  const oldRows = [];
+  const badRows = [];
+
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
     if (!row[0]) continue;
-    if (!(isImageUrl(row[10]) && String(row[12] || '').trim() !== '')) bad++;
+
+    const isNew = isImageUrl(row[10]) && has(row[12]);
+    const isOld = !isImageUrl(row[10]) && has(row[10]) && has(row[11]) && !has(row[12]);
+
+    if (isNew) continue;
+    if (isOld) oldRows.push(i + 1);
+    else badRows.push(i + 1);
   }
 
-  if (bad > 0) {
-    const message = '中止しました: 新しい並びでない行が ' + bad + ' 行あります。見出し行は変更していません。';
+  if (badRows.length > 0) {
+    const message = '中止しました: 新しい並びでも古い並びでもない行があります（' + badRows.slice(0, 10).join(', ') + '行目など）。何も変更していません。';
     Logger.log(message);
     return message;
   }
+
+  const lines = [];
+
+  oldRows.forEach(function (r) {
+    const row = values[r - 1];
+    lines.push(r + '行目: ' + row[0] + ' 変更前 K=' + String(row[10]).slice(0, 30) + ' | L=' + String(row[11]).slice(0, 30));
+    sheet.getRange(r, 11, 1, 3).setValues([['', row[10], row[11]]]);
+  });
 
   const before = values[0].slice(0, 13).map(function (v) { return String(v).trim(); }).join(' / ');
 
   sheet.getRange(1, 1, 1, PRICE_LOG_HEADER_.length).setValues([PRICE_LOG_HEADER_]);
   sheet.getRange(1, 1, 1, PRICE_LOG_HEADER_.length).setFontWeight('bold');
 
-  const message = '見出し行を書き直しました。\n変更前: ' + before + '\n変更後: ' + PRICE_LOG_HEADER_.join(' / ') +
+  const message = '価格ログを直しました。\n' +
+    '古い並びの行を直した数: ' + oldRows.length + '\n' + lines.join('\n') +
+    '\n見出し 変更前: ' + before + '\n見出し 変更後: ' + PRICE_LOG_HEADER_.join(' / ') +
     '\n次に buildAllPages() を実行してください。';
   Logger.log(message);
   return message;
