@@ -5172,3 +5172,88 @@ function summarizePriceTrend() {
   out.forEach(function (line) { Logger.log(line); });
   return out.join('\n');
 }
+
+
+/**
+ * 価格ログの「急に動いた日」を洗い出す診断。価格ログも商品マスタも読むだけで、
+ * 一切書き込まない。
+ *
+ * 背景: summarizePriceTrend() で、ドリンクの「価格」が1日で数倍になっている
+ * 商品が見つかった（例: 1,987円→6,046円）。ドリンクは「その日の1本あたりが
+ * 最安の出品」を採用するので、日によって6本・12本・24本入りなど入数の違う
+ * 出品に入れ替わると、総額は大きく動くが1本あたりは動かない。つまり
+ * 総額の変化は価格の動きではない可能性が高い。それを確かめる。
+ *
+ * 比べる値:
+ *   ドリンク … 1本あたり / パウダー … 20gあたり（無ければ総額）
+ * 前の記録日と比べて THRESHOLD 以上動いた日を1行ずつ出す。
+ * 各行に、総額・入数・ショップ・商品名の前後も添える。
+ *
+ * 判定ラベル:
+ *   入数違い … 入数が変わっていて、1本あたりの動きは小さい（総額の変化は見かけだけ）
+ *   別ショップ … ショップが変わって、比べる値が動いた
+ *   要確認 … 上のどちらでもなく、比べる値が大きく動いた（誤マッチの疑い）
+ */
+function debugPriceJumps() {
+  const THRESHOLD = 0.25;
+  const history = readPriceHistory_();
+  const products = readMasterFull_().filter(function (p) { return p.status === '公開'; });
+  const tz = 'Asia/Tokyo';
+
+  function day(at) { return Utilities.formatDate(at, tz, 'yyyy-MM-dd'); }
+  function short(s) { s = String(s || ''); return s.length > 46 ? s.slice(0, 46) + '…' : s; }
+
+  const lines = [];
+  const tally = { '入数違い': 0, '別ショップ': 0, '要確認': 0 };
+
+  products.forEach(function (p) {
+    const rows = (history[p.productId] || []).filter(function (r) { return r.at instanceof Date; });
+    if (rows.length < 2) return;
+
+    const byDay = {};
+    rows.forEach(function (r) { byDay[day(r.at)] = r; });
+    const days = Object.keys(byDay).sort();
+
+    function metric(r) {
+      if (p.form === 'RTD') return r.pricePerUnit || null;
+      return r.pricePer20g || r.price || null;
+    }
+
+    for (let i = 1; i < days.length; i++) {
+      const a = byDay[days[i - 1]];
+      const b = byDay[days[i]];
+      const ma = metric(a);
+      const mb = metric(b);
+      if (!ma || !mb) continue;
+
+      const change = (mb - ma) / ma;
+      if (Math.abs(change) < THRESHOLD) continue;
+
+      let label = '要確認';
+      if (a.shopName !== b.shopName) {
+        label = '別ショップ';
+      } else if (a.quantity !== b.quantity) {
+        label = '入数違い';
+      }
+      tally[label]++;
+
+      lines.push(
+        '[' + label + '] ' + p.productId + ' ' + days[i - 1] + '→' + days[i] +
+        ' | ' + (p.form === 'RTD' ? '1本' : '20g') + ' ' + ma + '→' + mb + '円 (' + Math.round(change * 100) + '%)' +
+        ' | 総額 ' + a.price + '→' + b.price +
+        ' | 入数 ' + (a.quantity || '-') + '→' + (b.quantity || '-') +
+        ' | 店 ' + short(a.shopName) + '→' + short(b.shopName) +
+        ' | 名 ' + short(a.itemName) + '→' + short(b.itemName)
+      );
+    }
+  });
+
+  const out = [
+    '急に動いた日（前の記録日と比べて ' + Math.round(THRESHOLD * 100) + '% 以上）: ' + lines.length + ' 件',
+    '内訳: 入数違い ' + tally['入数違い'] + ' / 別ショップ ' + tally['別ショップ'] + ' / 要確認 ' + tally['要確認'],
+    ''
+  ].concat(lines.sort());
+
+  out.forEach(function (line) { Logger.log(line); });
+  return out.join('\n');
+}
