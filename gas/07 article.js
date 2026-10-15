@@ -1089,7 +1089,9 @@ function addArticle_nedan2023() {
     '',
     'このサイトの価格ログは、8月27日から始まっている。ザバスの6月の値上げより後なので、値上げそのものは記録に写っていない。',
     '',
-    '8月27日から10月12日までに、同じショップの同じ商品を追えたパウダー10商品で見ると、20gあたりの価格の中央値は229.3円から223.9円で、−2.3%だった。値上がりが3商品、値下がりが1商品、変化なしが6商品。GronGのホエイ ベーシック1kgは、9月21日から10月12日までの3週間で約10%上がっていた。',
+    '価格ログには、その日の最安の出品だけを記録している。ショップが入れ替わった商品は、値上げなのか店の違いなのか区別できないので、集計から外した。',
+    '',
+    '56商品のうち、ショップが変わらずに記録を追えたパウダーは9商品。記録を始めてから10月15日までで、20gあたりの価格の中央値は214.7円から220.9円で、+2.9%だった。値上がりが2商品、値下がりが1商品、変化なしが6商品。動いたのは、マイプロテインのImpact ミルクティー1kgが7,370円から8,380円（+13.7%、9月17日から10月8日の記録）、同じくバナナ1kgが9,400円から9,500円（+1.1%）。',
     '',
     '## まとめ',
     '',
@@ -1097,7 +1099,7 @@ function addArticle_nedan2023() {
     '- 割引前に戻すと、1kgあたり約5,000〜5,800円（逆算した推定）。今のエクスプロージョン3kgの約4,600円と、大きくは変わらない',
     '- 実際に払う金額が上がったと感じるのは、割引が効かなくなったぶんが大きいのかもしれない（今も同じ割引があるかは未確認）',
     '- 明治は2026年6月1日出荷分から約6〜28%の値上げを発表している',
-    '- 価格ログで見た、8月末からの約6週間は、大きくは動いていなかった'
+    '- ショップが変わらずに追えたパウダー9商品では、記録を始めてから10月15日までの20gあたりの中央値は+2.9%で、大きくは動いていなかった'
   ].join('\n');
 
   sheet.appendRow([
@@ -1112,6 +1114,67 @@ function addArticle_nedan2023() {
 
   Logger.log('記事を追加しました: nedan-2023。次に buildAllPages() を実行してください。');
   return '記事を追加しました。次に buildAllPages() を実行してください。';
+}
+
+
+/**
+ * 公開済みの記事 nedan-2023 の、価格ログの集計部分を直す。
+ * 価格ログの見出し行のずれを直したあとで集計し直したところ、
+ * 「同じショップの同じ商品」として数えていた商品が10商品から9商品に変わり、
+ * 数字も変わったため。該当する段落と、まとめの1行だけを置き換える。
+ * 置き換えの文言が見つからないときは、その箇所は変更せずにログへ出す。
+ */
+function fixNedan2023Numbers() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+  const values = sheet.getDataRange().getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('記事ID');
+  const bodyCol = header.indexOf('本文');
+  const updatedCol = header.indexOf('更新日');
+
+  let rowIndex = -1;
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() === 'nedan-2023') { rowIndex = i; break; }
+  }
+
+  if (rowIndex === -1) {
+    const message = '記事 nedan-2023 が見つかりません。何も変更していません。';
+    Logger.log(message);
+    return message;
+  }
+
+  let body = String(values[rowIndex][bodyCol]);
+
+  const replacements = [
+    {
+      label: '価格ログの集計の段落',
+      from: '8月27日から10月12日までに、同じショップの同じ商品を追えたパウダー10商品で見ると、20gあたりの価格の中央値は229.3円から223.9円で、−2.3%だった。値上がりが3商品、値下がりが1商品、変化なしが6商品。GronGのホエイ ベーシック1kgは、9月21日から10月12日までの3週間で約10%上がっていた。',
+      to: '価格ログには、その日の最安の出品だけを記録している。ショップが入れ替わった商品は、値上げなのか店の違いなのか区別できないので、集計から外した。\n\n' +
+        '56商品のうち、ショップが変わらずに記録を追えたパウダーは9商品。記録を始めてから10月15日までで、20gあたりの価格の中央値は214.7円から220.9円で、+2.9%だった。値上がりが2商品、値下がりが1商品、変化なしが6商品。動いたのは、マイプロテインのImpact ミルクティー1kgが7,370円から8,380円（+13.7%、9月17日から10月8日の記録）、同じくバナナ1kgが9,400円から9,500円（+1.1%）。'
+    },
+    {
+      label: 'まとめの1行',
+      from: '- 価格ログで見た、8月末からの約6週間は、大きくは動いていなかった',
+      to: '- ショップが変わらずに追えたパウダー9商品では、記録を始めてから10月15日までの20gあたりの中央値は+2.9%で、大きくは動いていなかった'
+    }
+  ];
+
+  const lines = [];
+  replacements.forEach(function (r) {
+    if (body.indexOf(r.from) === -1) {
+      lines.push('見つからないため変更なし: ' + r.label);
+    } else {
+      body = body.replace(r.from, r.to);
+      lines.push('置き換えました: ' + r.label);
+    }
+  });
+
+  sheet.getRange(rowIndex + 1, bodyCol + 1).setValue(body);
+  if (updatedCol !== -1) sheet.getRange(rowIndex + 1, updatedCol + 1).setValue(new Date());
+
+  const message = lines.join('\n') + '\n次に buildAllPages() を実行してください。';
+  Logger.log(message);
+  return message;
 }
 
 
