@@ -784,6 +784,14 @@ function tierOf_(value) {
   return 'C';
 }
 
+/**
+ * 「10月15日 5:12 更新」から日付だけ取り出す（「10月15日」）。
+ * 検索結果に出るタイトルや説明文に「◯月◯日時点」と書くために使う。
+ */
+function dateOnlyLabel_(label) {
+  return String(label || '').replace(/\s*\d{1,2}:\d{2}.*$/, '').trim();
+}
+
 /** 一覧行に出すランクの四角バッジ。値が取れない行には出さない。 */
 function rowTierHtml_(e) {
   const v = (e.product && e.product.form === 'RTD') ? e.per20g : e.unitValue;
@@ -1020,8 +1028,32 @@ function buildItemHtml_(product, price, history, ctx, articlesByHref) {
 
   const crumb = [product.form, product.maker, product.brand].filter(Boolean).join(' ／ ');
 
-  const description = fullName + 'の1杯あたりの値段と、楽天市場での最安値。' +
+  // 検索結果で目に留まるよう、タイトルの先頭と説明文に、いまの最安値を入れる。
+  // 「◯◯ 最安値」「◯◯ 値段」で探す人は、販売店の価格表示と見比べて選ぶため。
+  // 価格が取れていないページは、従来どおりの文言にする。
+  const asOf = dateOnlyLabel_(ctx.updatedLabel);
+  const priceNow = (price && price.price) ? comma_(price.price) : '';
+  const unitNow = (unitValue !== null && unitValue !== undefined) ? Math.round(unitValue) : null;
+
+  let pageTitle = fullName + '｜プロテイン図鑑';
+  let description = fullName + 'の1杯あたりの値段と、楽天市場での最安値。' +
     'タンパク質20gあたりの価格で他の商品と比較できます。';
+
+  if (price && priceNow && unitNow !== null) {
+    const rankText = ctx.rank ? '、' + product.form + ctx.total + '商品中で安い順に' + ctx.rank + '位' : '';
+    const asOfText = asOf ? '（' + asOf + '時点）' : '';
+
+    if (isRtd) {
+      pageTitle = '【最安値 1本' + unitNow + '円】' + fullName + '｜プロテイン図鑑';
+      description = fullName + 'の楽天市場での最安値は1本' + unitNow + '円' + asOfText +
+        (price.quantity ? '（' + price.quantity + '本入り' + priceNow + '円）' : '') +
+        '。タンパク質20g換算でも比べられます' + rankText + '。毎日5〜6時に自動更新。';
+    } else {
+      pageTitle = '【最安値 ' + priceNow + '円】' + fullName + '｜1杯' + unitNow + '円｜プロテイン図鑑';
+      description = fullName + 'の楽天市場での最安値は' + priceNow + '円' + asOfText +
+        '。タンパク質20g換算で1杯' + unitNow + '円' + rankText + '。毎日5〜6時に自動更新。';
+    }
+  }
 
   const ogImage = rakutenImage_(product.imageUrl, 600);
 
@@ -1115,7 +1147,7 @@ function buildItemHtml_(product, price, history, ctx, articlesByHref) {
     : '';
 
   return [
-    htmlHead_(fullName + '｜プロテイン図鑑', description, product.canonical || '', ogImage),
+    htmlHead_(pageTitle, description, product.canonical || '', ogImage),
     '<div class="wrap">',
     '<div class="hd">',
     logoHtml_(false),
@@ -1755,6 +1787,32 @@ function indexFilterScript_() {
 }
 
 /**
+ * ブランド別・製法別ページの説明文。
+ * 検索結果に、いまの最安の1杯・1本あたりの値段を出して、押される理由にする。
+ * 形態ごとの最安は、一覧に並んだ商品の中から取る。
+ */
+function listMetaDescription_(label, entries, ctx) {
+  const powder = entries.filter(function (e) { return e.product.form !== 'RTD'; });
+  const rtd = entries.filter(function (e) { return e.product.form === 'RTD'; });
+
+  function cheapest(list) {
+    return list.reduce(function (min, e) { return (min === null || e.unitValue < min.unitValue) ? e : min; }, null);
+  }
+
+  const asOf = dateOnlyLabel_(ctx && ctx.updatedLabel);
+  const parts = [];
+  const cp = cheapest(powder);
+  const cr = cheapest(rtd);
+
+  if (cp) parts.push('パウダーなら1杯' + Math.round(cp.unitValue) + '円');
+  if (cr) parts.push('ドリンクなら1本' + Math.round(cr.unitValue) + '円');
+
+  return label + entries.length + '商品を、タンパク質20gあたりの価格で比較。' +
+    (parts.length ? '最安は、' + parts.join('、') + (asOf ? '（' + asOf + '時点）' : '') + '。' : '') +
+    '毎日5〜6時に楽天市場から自動更新。';
+}
+
+/**
  * ブランド別ページ（/brands/<ブランドID>/）のHTMLを組み立てる。
  *
  * 「ザバス 値段」のように、ブランド名で探す人の受け皿になる。
@@ -1769,8 +1827,8 @@ function buildBrandHtml_(brand, entries, ctx) {
 
   return [
     htmlHead_(
-      title + '｜プロテイン図鑑',
-      brand.name + 'のプロテインを、タンパク質20gあたりの価格で並べています。価格は毎日更新。',
+      brand.name + 'のプロテイン最安値・価格一覧｜1杯あたりで比較｜プロテイン図鑑',
+      listMetaDescription_(brand.name + 'のプロテイン', entries, ctx),
       'https://proteinzukan.com/brands/' + brand.slug + '/'
     ),
     '<div class="wrap">',
@@ -1816,8 +1874,8 @@ function buildMethodHtml_(method, entries, ctx) {
 
   return [
     htmlHead_(
-      title + '｜プロテイン図鑑',
-      method.name + 'のプロテインを、タンパク質20gあたりの価格で並べています。価格は毎日更新。',
+      method.name + 'のプロテイン最安値・価格一覧｜1杯あたりで比較｜プロテイン図鑑',
+      listMetaDescription_(method.name + 'のプロテイン', entries, ctx),
       'https://proteinzukan.com/methods/' + method.slug + '/'
     ),
     '<div class="wrap">',
