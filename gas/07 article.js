@@ -1239,6 +1239,89 @@ function fixNedan2023Numbers() {
 
 
 /**
+ * 記事シートで、同じ記事IDの行が2行以上あるものを探す。読むだけ。
+ * 「addArticle_…」を2回実行すると、同じ記事が重複して並ぶ（読みもの一覧に
+ * 同じ記事が2つ出る）。どの行を残し、どの行を消すかを一覧にする。
+ *
+ * 残す行: 更新日が最も新しい行。同じ日付なら、上にある（先に追加された）行。
+ * 実際に消すときは applyRemoveDuplicateArticles() を使う。
+ */
+function listDuplicateArticles() {
+  return removeDuplicateArticles_(false);
+}
+
+/** 上の listDuplicateArticles() で確認した、残さない行を記事シートから削除する。 */
+function applyRemoveDuplicateArticles() {
+  return removeDuplicateArticles_(true);
+}
+
+function removeDuplicateArticles_(apply) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+  const values = sheet.getDataRange().getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('記事ID');
+  const titleCol = header.indexOf('タイトル');
+  const updatedCol = header.indexOf('更新日');
+  const bodyCol = header.indexOf('本文');
+  const statusCol = header.indexOf('ステータス');
+
+  const groups = {};
+  for (let i = 1; i < values.length; i++) {
+    const id = String(values[i][idCol] || '').trim();
+    if (!id) continue;
+    if (!groups[id]) groups[id] = [];
+    groups[id].push(i + 1);
+  }
+
+  function time(r) {
+    const v = updatedCol === -1 ? null : values[r - 1][updatedCol];
+    return v instanceof Date ? v.getTime() : 0;
+  }
+
+  const lines = [];
+  const toDelete = [];
+
+  Object.keys(groups).forEach(function (id) {
+    const rows = groups[id];
+    if (rows.length < 2) return;
+
+    // 更新日が新しい行を残す。同じなら上の行。
+    let keep = rows[0];
+    rows.forEach(function (r) { if (time(r) > time(keep)) keep = r; });
+
+    lines.push('記事ID ' + id + '（' + String(values[keep - 1][titleCol]).slice(0, 30) + '）: ' + rows.length + ' 行');
+    rows.forEach(function (r) {
+      const upd = values[r - 1][updatedCol] instanceof Date
+        ? Utilities.formatDate(values[r - 1][updatedCol], 'Asia/Tokyo', 'yyyy-MM-dd HH:mm') : String(values[r - 1][updatedCol]);
+      lines.push('  ' + r + '行目: 更新日 ' + upd + ' / ステータス ' + values[r - 1][statusCol] +
+        ' / 本文 ' + String(values[r - 1][bodyCol]).length + '文字 → ' + (r === keep ? '残す' : '削除'));
+      if (r !== keep) toDelete.push(r);
+    });
+  });
+
+  if (toDelete.length === 0) {
+    const message = '重複している記事はありません。';
+    Logger.log(message);
+    return message;
+  }
+
+  if (!apply) {
+    const message = '重複している記事（まだ削除していません）:\n' + lines.join('\n') +
+      '\n問題なければ applyRemoveDuplicateArticles() を実行してください。';
+    Logger.log(message);
+    return message;
+  }
+
+  // 行番号がずれないよう、下の行から消す。
+  toDelete.slice().sort(function (a, b) { return b - a; }).forEach(function (r) { sheet.deleteRow(r); });
+
+  const message = '削除しました: ' + toDelete.length + ' 行\n' + lines.join('\n') + '\n次に buildAllPages() を実行してください。';
+  Logger.log(message);
+  return message;
+}
+
+
+/**
  * 記事の本文・説明文に書いてある取得時刻の表記を、実際の運用に合わせる。
  * 自動実行は毎朝5:12ごろに動くので、「毎朝6時」「毎日6時」を
  * 「毎朝5〜6時ごろ」「毎日5〜6時」に直す。
