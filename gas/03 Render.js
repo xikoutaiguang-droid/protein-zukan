@@ -727,7 +727,7 @@ function buildArticleHtml_(article, bodyHtml) {
  */
 const RELATED_ARTICLE_HREFS = {
   // どの商品ページでも関係がある「買い方」の話。
-  common: ['/naze-20g/', '/doko-de-kau/', '/sale-wo-matanai/', '/tsuzukanakatta/'],
+  common: ['/naze-20g/', '/doko-de-kau/', '/sale-wo-matanai/', '/tsuzukanakatta/', '/nedan-2023/'],
   // 大容量（1.5kg以上）は「飲み切れるか」、それ以外は「味・道具」で悩みどころが違う。
   powderLarge: ['/protein-youryou/', '/nomu-pace/'],
   powderSmall: ['/aji-shippai/', '/shaker-dougu/'],
@@ -747,7 +747,10 @@ function relatedArticles_(product, articlesByHref) {
   if (!articlesByHref) return [];
 
   const isRtd = product.form === 'RTD';
-  const hrefs = RELATED_ARTICLE_HREFS.common.slice();
+
+  // その商品・ブランドについて実際に書いた記事は、一般的な「買い方」の記事より先に出す。
+  // 検索でそのブランド名・商品名を調べて来た人に、いちばん近い話を最初に見せるため。
+  const hrefs = specificArticleHrefs_(product).concat(RELATED_ARTICLE_HREFS.common);
 
   if (isRtd) {
     hrefs.push.apply(hrefs, RELATED_ARTICLE_HREFS.rtd);
@@ -761,14 +764,60 @@ function relatedArticles_(product, articlesByHref) {
     }
   }
 
-  return hrefs.map(function (href) { return articlesByHref[href]; }).filter(Boolean);
+  const seen = {};
+  return hrefs.filter(function (href) {
+    if (seen[href]) return false;
+    seen[href] = true;
+    return true;
+  }).map(function (href) { return articlesByHref[href]; }).filter(Boolean);
+}
+
+/**
+ * 特定のブランド・商品に向けて書いた記事。
+ * 新しく記事を書いたら、関係するブランドをここに足す（記事が無いhrefは自動で出ない）。
+ */
+const BRAND_ARTICLE_HREFS = {
+  oikos: ['/oikos/'],
+  savas: ['/conbini-430/'],
+  dns: ['/doko-de-kau/']
+};
+
+function specificArticleHrefs_(product) {
+  const hrefs = (BRAND_ARTICLE_HREFS[product.brandId] || []).slice();
+
+  // コンビニ430mlの記事は、ザバスの430ml以外には関係が薄い。
+  if (product.brandId === 'savas' && !(product.form === 'RTD' && Number(product.capacity) === 430)) {
+    return hrefs.filter(function (h) { return h !== '/conbini-430/'; });
+  }
+
+  return hrefs;
+}
+
+/** 記事カードの並び（ブランドページの「このブランドの読みもの」で使う）。 */
+function readCardsHtml_(list, heading) {
+  if (!list || !list.length) return '';
+
+  return [
+    '<section class="reads">',
+    '<div class="sh"><h2>' + esc_(heading) + '</h2></div>',
+    list.map(function (a) {
+      return '<a class="read" href="' + esc_(a.href) + '">' +
+        '<div class="rtx">' +
+        '<div class="rt2">' + esc_(a.title) + '</div>' +
+        (a.description ? '<div class="rd">' + esc_(a.description) + '</div>' : '') +
+        '</div>' +
+        '<span class="rgo">読む</span>' +
+        '</a>';
+    }).join('\n'),
+    '</section>'
+  ].join('\n');
 }
 
 /**
  * ゲーム風ラベル（DotGothic16）で使う文字。Google Fonts に使う文字だけを
  * 渡して軽量化する。ラベルを増やしたら、ここにも文字を足すこと。
  */
-const PIXEL_FONT_TEXT = 'ステータスパラメータランキング戦コマンドRANKこのページあいて判定1杯あたり(タンパク質20g換算)食数容量入数勝更新月日0123456789:/- 一覧位全商品読みものコスパウダリクブから探製法す';
+const PIXEL_FONT_TEXT = 'ステータスパラメータランキング戦コマンドRANKこのページあいて判定1杯あたり(タンパク質20g換算)食数容量入数勝更新月日0123456789:/- 一覧位全商品読みものコスパウダリクブから探製法すうがじせでどよれわシズ他同味安買？';
 
 /**
  * 1杯あたりの値段（タンパク質20g換算）からランクを決める。
@@ -1823,12 +1872,16 @@ function listMetaDescription_(label, entries, ctx) {
  * @param {Object} ctx {updatedLabel}
  */
 function buildBrandHtml_(brand, entries, ctx) {
-  const title = brand.name + 'のプロテイン価格一覧';
+  // ドリンクだけのブランド（オイコスなど）は、検索で「プロテインドリンク」と
+  // 打たれることが多いので、その言葉をタイトルに入れる。
+  const allRtd = entries.length > 0 && entries.every(function (e) { return e.product.form === 'RTD'; });
+  const noun = allRtd ? 'プロテインドリンク' : 'プロテイン';
+  const title = brand.name + 'の' + noun + '価格一覧';
 
   return [
     htmlHead_(
-      brand.name + 'のプロテイン最安値・価格一覧｜1杯あたりで比較｜プロテイン図鑑',
-      listMetaDescription_(brand.name + 'のプロテイン', entries, ctx),
+      brandPageTitle_(brand, entries, noun),
+      listMetaDescription_(brand.name + 'の' + noun, entries, ctx),
       'https://proteinzukan.com/brands/' + brand.slug + '/'
     ),
     '<div class="wrap">',
@@ -1846,6 +1899,10 @@ function buildBrandHtml_(brand, entries, ctx) {
 
     renderFormSections_(entries),
 
+    // そのブランドについて書いた記事。検索で上位に出ている記事へ、
+    // 表示の多いブランドページから内部リンクを渡す。
+    readCardsHtml_(brandPageArticles_(brand, ctx && ctx.articlesByHref), 'このブランドの読みもの'),
+
     '<a class="more" href="/">すべての商品を見る</a>',
 
     '<footer>',
@@ -1858,6 +1915,37 @@ function buildBrandHtml_(brand, entries, ctx) {
     '</body>',
     '</html>'
   ].filter(Boolean).join('\n');
+}
+
+/**
+ * ブランド別ページのタイトル。いまの最安の1杯（または1本）の値段を先頭に置く。
+ * 商品ページと同じ考え方（検索結果で、販売店の価格表示と並んだときに目に留まる）。
+ */
+function brandPageTitle_(brand, entries, noun) {
+  function cheapest(list) {
+    return list.reduce(function (min, e) { return (min === null || e.unitValue < min.unitValue) ? e : min; }, null);
+  }
+
+  const cp = cheapest(entries.filter(function (e) { return e.product.form !== 'RTD'; }));
+  const cr = cheapest(entries.filter(function (e) { return e.product.form === 'RTD'; }));
+  const chip = cp ? '【最安 1杯' + Math.round(cp.unitValue) + '円】'
+    : (cr ? '【最安 1本' + Math.round(cr.unitValue) + '円】' : '');
+
+  return chip + brand.name + 'の' + noun + '最安値・価格一覧｜プロテイン図鑑';
+}
+
+/** ブランド別ページに出す記事（BRAND_ARTICLE_HREFS の記事＋基本の記事）。最大3本。 */
+function brandPageArticles_(brand, articlesByHref) {
+  if (!articlesByHref) return [];
+
+  const hrefs = (BRAND_ARTICLE_HREFS[brand.slug] || []).concat(['/naze-20g/', '/nedan-2023/']);
+  const seen = {};
+
+  return hrefs.filter(function (h) {
+    if (seen[h]) return false;
+    seen[h] = true;
+    return true;
+  }).map(function (h) { return articlesByHref[h]; }).filter(Boolean).slice(0, 3);
 }
 
 /**

@@ -180,7 +180,7 @@ function buildAllPages() {
   brandGroups.forEach(function (g) {
     pages.push({
       path: 'brands/' + g.slug + '/index.html',
-      html: buildBrandHtml_(g, g.entries, { updatedLabel: updatedLabel })
+      html: buildBrandHtml_(g, g.entries, { updatedLabel: updatedLabel, articlesByHref: articlesByHref })
     });
   });
 

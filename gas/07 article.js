@@ -1496,6 +1496,47 @@ function addArticle_conbini430() {
 
 
 /**
+ * 記事 oikos のタイトルを、検索されている言葉に合わせる。
+ * Search Console（2026-09-29〜10-26）で「オイコス どれが美味しい」
+ * 「オイコス ドリンク どれ が 美味しい」が表示されていて、この記事が
+ * すでに平均5.8位に出ているため。内容は変えず、タイトルだけ「どれが美味しい？」の
+ * 形にする。何度実行しても同じ結果になる。
+ */
+function updateOikosArticleTitle() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+  const values = sheet.getDataRange().getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('記事ID');
+  const titleCol = header.indexOf('タイトル');
+  const updatedCol = header.indexOf('更新日');
+  const newTitle = 'オイコスはどれが美味しい？全フレーバーを飲んだ個人的な順位と、PROを選ぶ日';
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() !== 'oikos') continue;
+
+    if (String(values[i][titleCol]) === newTitle) {
+      const message = 'すでに反映済み: ' + (i + 1) + '行目のタイトルは変更済みです。';
+      Logger.log(message);
+      return message;
+    }
+
+    const before = String(values[i][titleCol]);
+    sheet.getRange(i + 1, titleCol + 1).setValue(newTitle);
+    if (updatedCol !== -1) sheet.getRange(i + 1, updatedCol + 1).setValue(new Date());
+
+    const message = (i + 1) + '行目のタイトルを変更しました。\n変更前: ' + before + '\n変更後: ' + newTitle +
+      '\n次に buildAllPages() を実行してください。';
+    Logger.log(message);
+    return message;
+  }
+
+  const message = '記事ID「oikos」が見つかりません。何も変更していません。';
+  Logger.log(message);
+  return message;
+}
+
+
+/**
  * 記事の本文・説明文に書いてある取得時刻の表記を、実際の運用に合わせる。
  * 自動実行は毎朝5:12ごろに動くので、「毎朝6時」「毎日6時」を
  * 「毎朝5〜6時ごろ」「毎日5〜6時」に直す。
