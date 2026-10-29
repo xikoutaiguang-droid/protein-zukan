@@ -314,11 +314,22 @@ function htmlHead_(title, description, canonical, ogImage, ogType) {
     SITE_CSS,
     '</style>',
     SITE.GA_ID ? '<script async src="https://www.googletagmanager.com/gtag/js?id=' + SITE.GA_ID + '"></script>' : '',
-    SITE.GA_ID ? '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","' + SITE.GA_ID + '");</script>' : '',
+    SITE.GA_ID ? '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","' + SITE.GA_ID + '");' + AFFILIATE_CLICK_JS + '</script>' : '',
     '</head>',
     '<body>'
   ].filter(Boolean).join('\n');
 }
+
+/**
+ * アフィリエイトリンクのクリックをGA4へ送る。
+ * リンクに付けた data-aff（楽天=rakuten／PRカード=pr）を目印に、ページ全体で1か所だけ受ける。
+ * 取りこぼしを減らすため、リンクごとの onclick ではなく、押した瞬間（キャプチャ段階）に
+ * beacon で送る。タッチ操作でも動くよう click で受ける。
+ */
+const AFFILIATE_CLICK_JS = 'document.addEventListener("click",function(e){' +
+  'var t=e.target,a=t&&t.closest?t.closest("a[data-aff]"):null;if(!a)return;' +
+  'try{gtag("event","affiliate_click",{shop:a.getAttribute("data-aff"),item_id:a.getAttribute("data-item")||"",' +
+  'link_url:a.href,page_path:location.pathname,transport_type:"beacon"});}catch(x){}},true);';
 
 /** v4のスタイルから、商品ページに必要な部分だけを取り出したもの */
 const SITE_CSS = [
@@ -1016,8 +1027,8 @@ function buildItemHtml_(product, price, history, ctx, articlesByHref) {
       '<div class="s2">' + esc_(postage + qty) + '</div>',
       '<div class="s2">' + esc_(price.shopName || '') + '</div></div>',
       '<div class="pr"><span class="v n">' + comma_(price.price) + '</span><span class="u">円</span></div>',
-      '<a class="btn acc cmd" href="' + esc_(price.url) + '" target="_blank" rel="nofollow noopener"' +
-        ' onclick="gtag(\'event\',\'affiliate_click\',{shop:\'rakuten\',item_id:\'' + esc_(product.productId) + '\'})">見る</a>',
+      '<a class="btn acc cmd" href="' + esc_(price.url) + '" target="_blank" rel="sponsored nofollow noopener"' +
+        ' data-aff="rakuten" data-item="' + esc_(product.productId) + '">見る</a>',
       '</div>',
       '<p class="note">Amazon・Yahoo!ショッピングの価格は準備中です。</p>'
     ].join('\n');
@@ -1671,7 +1682,7 @@ function renderPrCard_(c) {
   // （実際に遷移する要素はカード自体の <a> 1つだけにする）。
   return [
     '<a class="prc' + (image ? ' has-img' : '') + '" href="' + esc_(url) + '" target="_blank" rel="sponsored nofollow noopener"' +
-      ' onclick="gtag(\'event\',\'affiliate_click\',{shop:\'pr\',item_id:\'' + esc_(c.name) + '\'})">',
+      ' data-aff="pr" data-item="' + esc_(c.name) + '">',
     image ? '<div class="pimg"><img src="' + esc_(image) + '" alt="' + esc_(c.name) + '" loading="lazy" decoding="async"></div>' : '',
     '<div class="pbody">',
     '<div class="prtag">PR</div>',
