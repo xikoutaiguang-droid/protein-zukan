@@ -1537,6 +1537,49 @@ function updateOikosArticleTitle() {
 
 
 /**
+ * 記事 conbini-430 のタイトルと説明文を、検索されている言葉に合わせる。
+ * Search Console（2026-10-02〜10-29）で「セブンイレブン ザバス 値段」「ザバス コンビニ 値段」
+ * などが26種類出ていて、この記事は平均6.1位だが、タイトルに「セブンイレブン」が入っていない。
+ * 内容は変えない。何度実行しても同じ結果になる。
+ */
+function updateConbini430Meta() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+  const values = sheet.getDataRange().getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('記事ID');
+  const titleCol = header.indexOf('タイトル');
+  const descCol = header.indexOf('説明（検索結果に出る文）');
+  const updatedCol = header.indexOf('更新日');
+  const newTitle = 'セブンイレブンのザバス430mlの値段｜ココア343円、コンビニ店頭とネット最安を比べた';
+  const newDesc = 'セブン-イレブンのザバス ミルクプロテイン430mlは、ココア味が343円、ヨーグルト風味が211円（公式ページより）。ネットの最安は1本335円・216円（送料別）。買った感想ではなく、調べた記録。';
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() !== 'conbini-430') continue;
+
+    if (String(values[i][titleCol]) === newTitle && String(values[i][descCol]) === newDesc) {
+      const message = 'すでに反映済み: ' + (i + 1) + '行目は変更済みです。';
+      Logger.log(message);
+      return message;
+    }
+
+    const before = String(values[i][titleCol]);
+    sheet.getRange(i + 1, titleCol + 1).setValue(newTitle);
+    sheet.getRange(i + 1, descCol + 1).setValue(newDesc);
+    if (updatedCol !== -1) sheet.getRange(i + 1, updatedCol + 1).setValue(new Date());
+
+    const message = (i + 1) + '行目を変更しました。\n変更前: ' + before + '\n変更後: ' + newTitle +
+      '\n次に buildAllPages() を実行してください。';
+    Logger.log(message);
+    return message;
+  }
+
+  const message = '記事ID「conbini-430」が見つかりません。何も変更していません。';
+  Logger.log(message);
+  return message;
+}
+
+
+/**
  * 記事の本文・説明文に書いてある取得時刻の表記を、実際の運用に合わせる。
  * 自動実行は毎朝5:12ごろに動くので、「毎朝6時」「毎日6時」を
  * 「毎朝5〜6時ごろ」「毎日5〜6時」に直す。
