@@ -1706,6 +1706,8 @@ function renderRankRow_(e, index, unitLabel) {
   const p = e.product;
   const size = p.capacity ? comma_(p.capacity) + (p.form === 'RTD' ? 'ml' : 'g') : '';
   const name = [p.brand, p.series, p.flavor].filter(Boolean).join(' ');
+  // ブランド別・製法別の一覧では、価格が数字ではなく価格の情報（{price: …}）で渡ってくる。数字にそろえる。
+  const rowPrice = (e.price && typeof e.price === 'object') ? e.price.price : e.price;
 
   return [
     '<div class="lrow' + (index === 0 ? ' first' : '') + '">',
@@ -1720,7 +1722,7 @@ function renderRankRow_(e, index, unitLabel) {
     (p.form === 'RTD' && p.proteinPerServing)
       ? '<div class="tot">タンパク質 <b>' + p.proteinPerServing + '</b>g／本'
         + (e.per20g ? '　パウダー換算 1杯 <b>' + Math.round(e.per20g) + '</b>円' : '') + '</div>'
-      : (e.price ? '<div class="tot">楽天市場 <b>' + comma_(e.price) + '</b>円</div>' : ''),
+      : (rowPrice ? '<div class="tot">楽天市場 <b>' + comma_(rowPrice) + '</b>円</div>' : ''),
     '</div><a class="btn" href="' + esc_(e.href) + '">くわしく</a></div>',
     '</div></div>'
   ].filter(Boolean).join('\n');
