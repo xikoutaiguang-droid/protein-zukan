@@ -1580,6 +1580,83 @@ function updateConbini430Meta() {
 
 
 /**
+ * 記事 conbini-430 の本文に、カフェラテ味と、ローソン・ファミリーマートの確認状況を足す。
+ * 公式ページで確認した内容（2026-11-04）:
+ *   - セブン-イレブン カフェラテ味430ml: 本体318円（税込343.44円）。ココア味と同じ
+ *   - 明治の商品ページ: ココア・カフェラテはどちらもタンパク質30g
+ *   - ローソン公式: 430mlの価格は2023年2月のキャンペーンページのみ（現在の値段は確認できず）
+ *   - ファミリーマート公式（トップと飲料一覧）: ザバス430mlは見つからなかった
+ * 置き換えは、すべての場所が見つかったときだけ書き込む（1か所でも欠けたら何も変えない）。
+ * 何度実行しても同じ結果になる。
+ */
+function updateConbini430Body() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+  const values = sheet.getDataRange().getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('記事ID');
+  const bodyCol = header.indexOf('本文');
+  const updatedCol = header.indexOf('更新日');
+  const sej = 'https://www.sej.co.jp/products/a/item/';
+
+  const replacements = [
+    ['（[ココア味](' + sej + '210125/)、[ヨーグルト風味](' + sej + '210022/)）',
+     '（[ココア味](' + sej + '210125/)、[カフェラテ味](' + sej + '210788/)、[ヨーグルト風味](' + sej + '210022/)）'],
+    ['どちらも2026年10月26日に確認した。価格は店や地域、時期で変わる。ファミリーマートとローソンの430mlは、公式で確認できなかったので載せていない。',
+     'セブンの値段は11月4日に確認した（ココアとヨーグルトは10月26日にも同じ値段だった）。ネットの値段は、このサイトの10月31日時点。価格は店や地域、時期で変わる。ファミリーマートとローソンの430mlは、今の値段を公式で確認できなかったので載せていない（下の「ローソンとファミリーマートは」を参照）。'],
+    ['## ココア風味: 店頭343円、ネット335円', '## ココア風味・カフェラテ味: 店頭343円、ネット335円'],
+    ['- セブン-イレブン: 税込343円（本体318円）', '- セブン-イレブン: 税込343円（本体318円）。カフェラテ味も同じ値段'],
+    ['- 楽天市場の最安: 20本入り6,690円、1本335円。送料別', '- 楽天市場の最安: 20本入り6,690円、1本335円。送料別。カフェラテ味も同じ'],
+    ['ココア風味は1本でタンパク質30g。', 'ココア風味もカフェラテ味も、1本でタンパク質30g（明治の商品ページより）。'],
+    ['{{item:sav-milk-cocoa-430}}', '{{item:sav-milk-cocoa-430}}\n\n{{item:sav-milk-cafelatte-430}}'],
+    ['## 前に書いた記事との関係',
+     '## ローソンとファミリーマートは\n\n' +
+     'ローソンの公式サイトには、ザバスの430mlの値段が載ったページが、2023年2月のキャンペーンのものしか見つからなかった。3年以上前の値段なので、今の店頭価格としては使えない。' +
+     'ファミリーマートは、公式サイトのトップと飲料の一覧で、ザバスの430mlを見つけられなかった。\n\n' +
+     '2社とも、今の値段は公式で確認できていない。買う前に、店頭かアプリで見てほしい。\n\n' +
+     '## 前に書いた記事との関係'],
+    ['- ココア風味 430ml: セブンは343円、楽天の最安は1本335円（送料別）。ほぼ同じ',
+     '- ココア風味 430ml: セブンは343円、楽天の最安は1本335円（送料別）。ほぼ同じ\n- カフェラテ味 430ml: ココアと同じ値段で、タンパク質も30g'],
+    ['- 価格は店・地域・時期で変わる。この記事は10月26日時点', '- 価格は店・地域・時期で変わる。セブンの値段は11月4日、ネットの値段は10月31日時点']
+  ];
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() !== 'conbini-430') continue;
+
+    let body = String(values[i][bodyCol]);
+
+    if (body.indexOf('## ローソンとファミリーマートは') !== -1) {
+      const message = 'すでに反映済み: ' + (i + 1) + '行目の本文は変更済みです。';
+      Logger.log(message);
+      return message;
+    }
+
+    const missing = [];
+    replacements.forEach(function (pair, idx) {
+      const count = body.split(pair[0]).length - 1;
+      if (count !== 1) missing.push((idx + 1) + '番目（見つかった数: ' + count + '）');
+    });
+    if (missing.length) {
+      const message = '本文の置き換え場所が1か所に決まらないため、何も変更していません: ' + missing.join('、');
+      Logger.log(message);
+      return message;
+    }
+
+    replacements.forEach(function (pair) { body = body.replace(pair[0], function () { return pair[1]; }); });
+    sheet.getRange(i + 1, bodyCol + 1).setValue(body);
+    if (updatedCol !== -1) sheet.getRange(i + 1, updatedCol + 1).setValue(new Date());
+
+    const message = (i + 1) + '行目の本文を変更しました（' + replacements.length + 'か所）。次に buildAllPages() を実行してください。';
+    Logger.log(message);
+    return message;
+  }
+
+  const message = '記事ID「conbini-430」が見つかりません。何も変更していません。';
+  Logger.log(message);
+  return message;
+}
+
+
+/**
  * 記事の本文・説明文に書いてある取得時刻の表記を、実際の運用に合わせる。
  * 自動実行は毎朝5:12ごろに動くので、「毎朝6時」「毎日6時」を
  * 「毎朝5〜6時ごろ」「毎日5〜6時」に直す。
