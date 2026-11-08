@@ -789,7 +789,7 @@ function relatedArticles_(product, articlesByHref) {
  */
 const BRAND_ARTICLE_HREFS = {
   oikos: ['/oikos-nedan/', '/oikos/'],
-  savas: ['/conbini-430/'],
+  savas: ['/savas-yasui/', '/conbini-430/'],
   dns: ['/dns-cafeole/', '/doko-de-kau/']
 };
 
