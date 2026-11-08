@@ -788,7 +788,7 @@ function relatedArticles_(product, articlesByHref) {
  * 新しく記事を書いたら、関係するブランドをここに足す（記事が無いhrefは自動で出ない）。
  */
 const BRAND_ARTICLE_HREFS = {
-  oikos: ['/oikos/'],
+  oikos: ['/oikos-nedan/', '/oikos/'],
   savas: ['/conbini-430/'],
   dns: ['/dns-cafeole/', '/doko-de-kau/']
 };

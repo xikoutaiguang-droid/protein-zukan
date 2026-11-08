@@ -1586,6 +1586,179 @@ function addArticle_dnsCafeole() {
 
 
 /**
+ * 新しい記事「オイコス プロテインドリンクの値段と最安値｜セブンの店頭とネットを比べた」を追加する。
+ * 調べた記録として書く（体験の記事ではない）。使った事実:
+ *   - セブン-イレブン公式ページ（2026-11-08確認）: カフェラテ風味 248円（税込267.84円）、
+ *     PRO リッチバニラ風味 298円（税込321.84円）。ほかの味は公式ページで見つからなかった
+ *   - このサイトの価格ログ（楽天市場の最安、2026-11-08 5:12）
+ *   - 本人の話: オイコスはコンビニとスーパーで買う。コンビニによってはザバスはあってもオイコスはない
+ * 20gあたり: セブン カフェラテ 267.84÷18×20＝約298円、PRO 321.84÷25×20＝約257円。
+ *
+ * 同じ記事IDの行がすでにあるときは、何も追加しない（2回実行しても重複しない）。
+ */
+function addArticle_oikosNedan() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+
+  if (!sheet) {
+    throw new Error('「記事」シートが見つかりません。先に setupArticleSheet() を実行してください。');
+  }
+
+  const values = sheet.getDataRange().getValues();
+  const idCol = values[0].map(function (v) { return String(v).trim(); }).indexOf('記事ID');
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() === 'oikos-nedan') {
+      const message = '記事ID「oikos-nedan」はすでに ' + (i + 1) + ' 行目にあります。何も追加していません。';
+      Logger.log(message);
+      return message;
+    }
+  }
+
+  const sej = 'https://www.sej.co.jp/products/a/item/';
+  const body = [
+    'オイコスのプロテインドリンクは、コンビニとスーパーで買っている。値段が気になったので、セブン-イレブンの公式ページの値段と、このサイトのネット価格を並べた。買った感想ではなく、調べた記録として書く。',
+    '',
+    '## 調べたもの',
+    '',
+    '- セブン-イレブンの公式商品ページ（[カフェラテ風味](' + sej + '210084/)、[PRO リッチバニラ風味](' + sej + '210391/)）に載っている税込価格',
+    '- このサイトの価格ログにある、楽天市場の最安の出品',
+    '',
+    'セブンの値段は11月8日に確認した。ネットの値段は、このサイトの11月8日5:12時点。価格は店や地域、時期で変わる。公式で確認できたのは、この2つだけ。ほかの味は、セブンの公式ページで見つけられなかった。スーパーの値段は、調べていない。',
+    '',
+    '## カフェラテ風味（タンパク質18g）',
+    '',
+    '- セブン-イレブン: 248円（税込267.84円）',
+    '- 楽天市場の最安: 12本入り2,999円、1本250円。送料別',
+    '',
+    '20gあたりに直すと、セブンが約298円、ネットが約278円になる。1本で比べると、ネットのほうが18円ほど安い。ただし送料別なので、送料を入れると逆になることもある。',
+    '',
+    '{{item:oikos-milk-cafetratte}}',
+    '',
+    '## PRO リッチバニラ風味（タンパク質25g）',
+    '',
+    '- セブン-イレブン: 298円（税込321.84円）',
+    '- 楽天市場の最安: 24本入り7,586円、1本316円。送料別',
+    '',
+    '20gあたりに直すと、セブンが約257円、ネットが約253円になる。1本で比べると、6円ほどの差で、ほぼ同じだ。',
+    '',
+    '{{item:oikos-pro-vanilla}}',
+    '',
+    '## 20gあたりで、いちばん安いのは',
+    '',
+    'ネットの最安（11月8日時点）を、20gあたりで並べた。',
+    '',
+    '- PRO（25g）: 1本316円、20gあたり253円',
+    '- カフェラテ（18g）: 1本250円、20gあたり278円',
+    '- ストロベリー・ヘーゼルナッツ（18g）: 1本280円、20gあたり311円',
+    '- カカオ（18g）: 1本283円（24本入り、送料込み）、20gあたり314円',
+    '- バナナ（18g）: 1本378円（6本入り、送料別）、20gあたり420円',
+    '',
+    'タンパク質を20gに揃えると、PROが一番安い。バナナは、今取れている最安の出品が6本入りのため、高く出る。',
+    '',
+    '## 置いてあるかどうか',
+    '',
+    'コンビニによっては、ザバスは置いてあるのに、オイコスは置いていないことがある。そういう店では、ザバスのミルクプロテインにしている。ネットなら、いつでも買えるが、送料と本数の条件が出品によって違う。',
+    '',
+    '## まとめ',
+    '',
+    '- カフェラテ風味: セブンは248円（税込267.84円）、ネットの最安は1本250円（送料別）',
+    '- PRO リッチバニラ風味: セブンは298円（税込321.84円）、ネットの最安は1本316円（送料別）。ほぼ同じ',
+    '- 20gあたりで一番安いのは、PRO（ネット最安で253円）',
+    '- 価格は店・地域・時期で変わる。セブンの値段もネットの値段も、11月8日時点',
+    '',
+    '味の感想は、[オイコスはどれが美味しい？](/oikos/)に書いた。ブランド別の一覧は、[オイコスの価格一覧](/brands/oikos/)。'
+  ].join('\n');
+
+  sheet.appendRow([
+    'oikos-nedan',
+    'オイコス プロテインドリンクの値段と最安値｜セブンの店頭とネットを比べた',
+    'オイコスのプロテインドリンクを、コンビニとスーパーで買っている。セブンの公式ページの値段と、ネットの最安を、1本あたりと20gあたりで並べた。調べた記録。',
+    new Date(),
+    new Date(),
+    '公開',
+    body
+  ]);
+
+  Logger.log('記事を追加しました: oikos-nedan。次に updateOikosPriceSection() と buildAllPages() を実行してください。');
+  return '記事を追加しました。次に updateOikosPriceSection() と buildAllPages() を実行してください。';
+}
+
+
+/**
+ * 記事 oikos の「値段で比べると」の節を、短い案内に置き換える。
+ * 10月20日の固定の数字が古くなっていた（カカオ・カフェラテ「250円」など）ため、
+ * 値段の話は記事 oikos-nedan に任せ、こちらは味の話に絞る。
+ * 置き換えは、すべての場所が見つかったときだけ書き込む。何度実行しても同じ結果になる。
+ */
+function updateOikosPriceSection() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+  const values = sheet.getDataRange().getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('記事ID');
+  const bodyCol = header.indexOf('本文');
+  const updatedCol = header.indexOf('更新日');
+
+  const oldSection = [
+    '## 値段で比べると',
+    '',
+    'このサイトの価格ログ（10月20日時点）で、1本あたりの値段とタンパク質20gあたりの値段を並べた。',
+    '',
+    '- カカオ・カフェラテ（18g）: 1本250円、20gあたり278円',
+    '- ストロベリー・ヘーゼルナッツ（18g）: 1本280円、20gあたり311円',
+    '- バナナ（18g）: 1本378円、20gあたり420円。いま取れている最安の出品が6本入りのため',
+    '- PRO（25g）: 1本316円、20gあたり253円',
+    '',
+    'タンパク質20gあたりで見ると、PROのほうが安い。ただ、自分がPROを選ぶ理由は、値段ではなく、その日に足りないタンパク質を補うためだ。'
+  ].join('\n');
+  const newSection = [
+    '## 値段は',
+    '',
+    'タンパク質20gあたりで見ると、PROのほうが安い。ただ、自分がPROを選ぶ理由は、値段ではなく、その日に足りないタンパク質を補うためだ。',
+    '',
+    'セブンの店頭とネットの値段は、別の記事にまとめた。→ [オイコス プロテインドリンクの値段と最安値](/oikos-nedan/)'
+  ].join('\n');
+  const oldBullet = '- 値段では、タンパク質20gあたりはPROが一番安い（10月20日時点）';
+  const newBullet = '- 値段では、タンパク質20gあたりはPROが一番安い（くわしくは[値段の記事](/oikos-nedan/)）';
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() !== 'oikos') continue;
+
+    let body = String(values[i][bodyCol]);
+
+    if (body.indexOf('/oikos-nedan/') !== -1) {
+      const message = 'すでに反映済み: ' + (i + 1) + '行目の本文は変更済みです。';
+      Logger.log(message);
+      return message;
+    }
+
+    const missing = [];
+    [oldSection, oldBullet].forEach(function (s, idx) {
+      const count = body.split(s).length - 1;
+      if (count !== 1) missing.push((idx + 1) + '番目（見つかった数: ' + count + '）');
+    });
+    if (missing.length) {
+      const message = '本文の置き換え場所が1か所に決まらないため、何も変更していません: ' + missing.join('、');
+      Logger.log(message);
+      return message;
+    }
+
+    body = body.replace(oldSection, function () { return newSection; });
+    body = body.replace(oldBullet, function () { return newBullet; });
+    sheet.getRange(i + 1, bodyCol + 1).setValue(body);
+    if (updatedCol !== -1) sheet.getRange(i + 1, updatedCol + 1).setValue(new Date());
+
+    const message = (i + 1) + '行目の本文を変更しました（値段の節を案内に置き換え）。次に buildAllPages() を実行してください。';
+    Logger.log(message);
+    return message;
+  }
+
+  const message = '記事ID「oikos」が見つかりません。何も変更していません。';
+  Logger.log(message);
+  return message;
+}
+
+
+/**
  * 記事 oikos のタイトルを、検索されている言葉に合わせる。
  * Search Console（2026-09-29〜10-26）で「オイコス どれが美味しい」
  * 「オイコス ドリンク どれ が 美味しい」が表示されていて、この記事が
