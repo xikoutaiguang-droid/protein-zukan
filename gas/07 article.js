@@ -2091,3 +2091,50 @@ function addArticle_savasYasui() {
   Logger.log('記事を追加しました: savas-yasui。次に buildAllPages() を実行してください。');
   return '記事を追加しました。次に buildAllPages() を実行してください。';
 }
+
+
+/**
+ * 記事 oikos-nedan の「置いてあるかどうか」から、本人が言っていない一文
+ * 「そういう店では、ザバスのミルクプロテインにしている。」を取り除く。
+ * 本人が話したのは「コンビニによってはザバスはあるのにオイコスはない」ことだけ。
+ * 見つからなければ何も変更しない。何度実行しても同じ結果になる。
+ */
+function fixOikosNedanShelfLine() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+  const values = sheet.getDataRange().getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('記事ID');
+  const bodyCol = header.indexOf('本文');
+  const updatedCol = header.indexOf('更新日');
+  const oldText = 'そういう店では、ザバスのミルクプロテインにしている。ネットなら';
+  const newText = 'ネットなら';
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() !== 'oikos-nedan') continue;
+
+    const body = String(values[i][bodyCol]);
+    const count = body.split(oldText).length - 1;
+
+    if (count === 0) {
+      const message = 'すでに反映済み、または該当の文がありません: ' + (i + 1) + '行目。何も変更していません。';
+      Logger.log(message);
+      return message;
+    }
+    if (count !== 1) {
+      const message = '該当の文が' + count + 'か所あり、1か所に決まらないため、何も変更していません。';
+      Logger.log(message);
+      return message;
+    }
+
+    sheet.getRange(i + 1, bodyCol + 1).setValue(body.replace(oldText, function () { return newText; }));
+    if (updatedCol !== -1) sheet.getRange(i + 1, updatedCol + 1).setValue(new Date());
+
+    const message = (i + 1) + '行目の本文から、該当の一文を取り除きました。次に buildAllPages() を実行してください。';
+    Logger.log(message);
+    return message;
+  }
+
+  const message = '記事ID「oikos-nedan」が見つかりません。何も変更していません。';
+  Logger.log(message);
+  return message;
+}
