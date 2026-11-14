@@ -1118,7 +1118,9 @@ function buildItemHtml_(product, price, history, ctx, articlesByHref) {
   const ogImage = rakutenImage_(product.imageUrl, 600);
 
   // Product/Offer構造化データ。検索結果に価格を出すための情報。
-  const productLd = price ? jsonLd_({
+  // 「販売者のリスティング」では image が必須（無いと Search Console で重大な問題になる）。
+  // 画像が無い商品は、構造化データごと出さない。
+  const productLd = (price && ogImage) ? jsonLd_({
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: fullName,
