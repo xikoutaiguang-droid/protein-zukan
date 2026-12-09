@@ -738,7 +738,7 @@ function buildArticleHtml_(article, bodyHtml) {
  */
 const RELATED_ARTICLE_HREFS = {
   // どの商品ページでも関係がある「買い方」の話。
-  common: ['/naze-20g/', '/doko-de-kau/', '/sale-wo-matanai/', '/tsuzukanakatta/', '/nedan-2023/'],
+  common: ['/naze-20g/', '/tsuki-ikura/', '/doko-de-kau/', '/sale-wo-matanai/', '/tsuzukanakatta/', '/nedan-2023/'],
   // 大容量（1.5kg以上）は「飲み切れるか」、それ以外は「味・道具」で悩みどころが違う。
   powderLarge: ['/protein-youryou/', '/nomu-pace/'],
   powderSmall: ['/aji-shippai/', '/shaker-dougu/'],
