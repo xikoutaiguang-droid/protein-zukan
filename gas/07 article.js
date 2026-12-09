@@ -172,7 +172,8 @@ function buildArticlesOnly() {
 // 読み込み
 // ============================================================
 
-function readArticles_() {
+// 08 repo_articles の readArticles_ に置き換えた（シート＋リポジトリの _articles/）。これは元の版で、どこからも呼ばれない。
+function readArticlesSheetOnly_old_() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
 
   if (!sheet || sheet.getLastRow() < 2) {
