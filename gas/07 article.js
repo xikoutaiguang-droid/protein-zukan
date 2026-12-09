@@ -122,6 +122,16 @@ const POWDER_GATE = {
   COUNT: 3
 };
 
+/** 試しやすい大きさ（POWDER_GATE の範囲）の粉を、20gあたりの安い順に count 件。byForm は形態ごとに安い順に並んだもの。 */
+function cheapestTrialPowders_(byForm, count) {
+  return (byForm['パウダー'] || [])
+    .filter(function (e) {
+      const cap = Number(e.product.capacity);
+      return Number(e.unitValue) > 0 && cap >= POWDER_GATE.MIN_G && cap <= POWDER_GATE.MAX_G;
+    })
+    .slice(0, count);
+}
+
 function powderGateHtml_(slug, entriesById) {
   if (POWDER_GATE.SLUGS.indexOf(slug) < 0) return '';
 
@@ -146,7 +156,7 @@ function powderGateHtml_(slug, entriesById) {
     '<div class="ttl">毎日飲むなら、粉で比べると</div>',
     '<p style="margin:12px 0 4px">同じタンパク質20gあたりに直して並べるための、粉プロテインの最安です。楽天市場の価格（毎日更新）で、いまは1杯' + range + '。500g〜1.2kgの袋だけに絞っています。</p>',
     list.map(function (e) { return renderItemCard_(toCard_(e)); }).join('\n'),
-    '<p style="margin:10px 0 0;font-size:12px"><a href="/naze-20g/" style="text-decoration:underline">なぜ「20gあたり」で比べるのか</a>　／　<a href="/methods/wpc/" style="text-decoration:underline">粉プロテイン（WPC）を安い順に全部見る</a></p>',
+    '<p style="margin:10px 0 0;font-size:12px"><a href="/hajimete-protein/" style="text-decoration:underline">はじめての1袋の選び方</a>　／　<a href="/naze-20g/" style="text-decoration:underline">なぜ「20gあたり」で比べるのか</a>　／　<a href="/methods/wpc/" style="text-decoration:underline">粉プロテイン（WPC）を安い順に全部見る</a></p>',
     '</div>'
   ].join('\n');
 }
@@ -315,7 +325,7 @@ function renderArticleBody_(body, entriesById) {
 
   const blocks = [];
 
-  const withTokens = String(body || '').replace(/\{\{(item|list|pr|img):([^}]+)\}\}/g, function (whole, kind, rest) {
+  const withTokens = String(body || '').replace(/\{\{(item|list|pr|img|small):([^}]+)\}\}/g, function (whole, kind, rest) {
     blocks.push(renderEmbed_(kind, rest, byId, byForm));
     return '\n\n' + embedToken_(blocks.length - 1) + '\n\n';
   });
@@ -375,6 +385,23 @@ function renderEmbed_(kind, rest, byId, byForm) {
       parts[4] ? '<figcaption>' + esc_(parts[4]) + '</figcaption>' : '',
       '</figure>'
     ].filter(Boolean).join('\n');
+  }
+
+  // {{small:3}} … 試しやすい大きさ（500g〜1.2kg）の粉を、20gあたりの安い順に3件。
+  if (kind === 'small') {
+    const count = Math.min(5, Math.max(1, parseInt(rest, 10) || 3));
+    const list = cheapestTrialPowders_(byForm, count);
+
+    if (list.length === 0) {
+      return '<p class="nodata">500g〜1.2kgの粉は、いま価格を取得できていないため表示していません。</p>';
+    }
+
+    return [
+      '<div class="embed">',
+      '<div class="ttl">パウダー（500g〜1.2kg）　タンパク質20gあたりの安い順</div>',
+      list.map(function (e) { return renderItemCard_(toCard_(e)); }).join('\n'),
+      '</div>'
+    ].join('\n');
   }
 
   const args = String(rest).split(':').map(function (s) { return s.trim(); });
@@ -2250,7 +2277,7 @@ function addArticle_tsukiIkura() {
     '',
     '{{list:パウダー:3}}',
     '',
-    '3kgのような大きい袋は、20gあたりが安くても、1回の出費が大きい。飲み切れるかどうかは[3kgのプロテイン、実際何ヶ月もつのか](/nomu-pace/)に書いた。',
+    '3kgのような大きい袋は、20gあたりが安くても、1回の出費が大きい。飲み切れるかどうかは[3kgが何ヶ月もつかは、生活のパターンで決まる](/nomu-pace/)に書いた。',
     '',
     '## ドリンクで同じ20gを足すと',
     '',
@@ -2258,7 +2285,7 @@ function addArticle_tsukiIkura() {
     '',
     '{{list:RTD:3}}',
     '',
-    'コンビニの店頭の値段は、ネットの値段とは別。セブンのザバスは[セブンのザバス、公式の値段と20gあたり](/seven-savas-nedan/)にまとめた。',
+    'コンビニの店頭の値段は、ネットの値段とは別。セブンのザバスは[セブンイレブンのザバスの値段一覧](/seven-savas-nedan/)にまとめた。',
     '',
     '## 月額に入らないもの',
     '',
@@ -2293,4 +2320,133 @@ function addArticle_tsukiIkura() {
 
   Logger.log('記事を追加しました: tsuki-ikura。次に buildAllPages() を実行してください。');
   return '記事を追加しました。次に buildAllPages() を実行してください。';
+}
+
+
+/**
+ * 記事「はじめてのプロテイン、最初の1袋の選び方」を追加する。
+ * 体験ではなく、このサイトの20gあたりのランク・大きさ・既存の記事を順番につないだ「選び方の手順」のまとめ。
+ * 量や効果は書かない。商品は {{small:3}}（500g〜1.2kgの粉・20gあたりの安い順）で毎日描き直す。
+ * 同じ記事ID が既にあれば、何も追加しない。
+ */
+function addArticle_hajimeteProtein() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+
+  if (!sheet) {
+    throw new Error('「記事」シートが見つかりません。先に setupArticleSheet() を実行してください。');
+  }
+
+  const values = sheet.getDataRange().getValues();
+  const idCol = values[0].map(function (v) { return String(v).trim(); }).indexOf('記事ID');
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() === 'hajimete-protein') {
+      const message = '記事ID「hajimete-protein」はすでに ' + (i + 1) + ' 行目にあります。何も追加していません。';
+      Logger.log(message);
+      return message;
+    }
+  }
+
+  const body = [
+    'はじめてプロテインを買うとき、種類が多くて選べない。そこで、このサイトの「タンパク質20gあたり」の値段と、商品ページに出る情報を、絞る順番につないでまとめた。買った感想ではなく、調べて整理した記録として書く。',
+    '',
+    '## 1. 値段は「20gあたり」でそろえる',
+    '',
+    '袋の値段では、容量も1回の量も違うものを比べられない。このサイトは、全部をタンパク質20gあたりの値段に直して、S〜Cのランクをつけている。',
+    '',
+    '- S：150円以下',
+    '- A：200円以下',
+    '- B：250円以下',
+    '- C：251円以上',
+    '',
+    '値段で絞るなら、まずA以内から見ると候補が減る。理由は[プロテインの値段は、袋の値段では比べられない](/naze-20g/)に書いた。',
+    '',
+    '## 2. 大きさは500g〜1.2kgで絞る',
+    '',
+    '3kgのような大きい袋は、20gあたりが安くても、1回の出費が大きい。合わなかったときに残る量も多くなる。最初の1袋は、500g〜1.2kgのものに絞って見るほうが、やり直しがきく。飲み切るのにかかる期間は[3kgが何ヶ月もつかは、生活のパターンで決まる](/nomu-pace/)、容量の考え方は[プロテインの容量、300gと3kgで何が変わったか](/protein-youryou/)に書いた。',
+    '',
+    '下のカードは、500g〜1.2kgの粉を、20gあたりの安い順に並べたもの。毎日の価格で描き直している。',
+    '',
+    '{{small:3}}',
+    '',
+    '## 3. 名前の後ろの「WPC」「WPI」「ソイ」を見る',
+    '',
+    '商品名の後ろに、WPC・WPI・ソイなどと書いてある。製法やタンパク質のもとの違いで、このサイトには製法別の価格一覧がある。[WPCの一覧](/methods/wpc/)、[WPIの一覧](/methods/wpi/)。',
+    '',
+    'WPCでお腹を下していた人の記録は、[お腹を下していた原因は、プロテインの種類ではなく水の量だった](/wpi-ya-mizu-no-ryou/)にある。',
+    '',
+    '## 4. 味と溶けやすさは、数字に出ない',
+    '',
+    '20gあたりの値段は、候補を絞るところまでしか手伝えない。味が合うか、溶けやすいか、後味はどうかは、数字では分からない。この点は、[プロテインの味で失敗しないために、先に見ておくこと](/aji-shippai/)と、[シェイカーを3つ使って、増やさなくてよかったと思ったもの](/shaker-dougu/)に書いた。',
+    '',
+    'アレルギーや成分が気になるときは、商品のパッケージの表示を確認する。このサイトの成分値は、メーカーの公表値。',
+    '',
+    '## 5. どこで買うかを決める',
+    '',
+    'このサイトは、楽天市場の価格を載せている。公式サイトのほうが安いこともあるし、送料は店で違う。選べる容量や味も、買う場所で変わる。くわしくは[楽天の価格を載せているサイトですが、自分は公式で買っています](/doko-de-kau/)に書いた。',
+    '',
+    'ドリンクから試したい場合は、コンビニの値段を[セブンイレブンのザバスの値段一覧](/seven-savas-nedan/)にまとめた。',
+    '',
+    '## 6. 月いくらになるかを出しておく',
+    '',
+    '最後に、毎日飲んだときの月額を出しておくと、続けられるかどうかの見当がつく。式と早見表は[プロテインは毎日飲むと月いくら？](/tsuki-ikura/)にある。',
+    '',
+    '## まとめ',
+    '',
+    '- 20gあたりのランクで値段をそろえた（まずA以内）',
+    '- 500g〜1.2kgの、飲み切れる大きさに絞った',
+    '- 名前の後ろのWPC・WPI・ソイを確認した',
+    '- 味と溶けやすさは、数字とは別に確認する',
+    '- 買う場所と送料を確認した',
+    '- 月の目安を出した'
+  ].join('\n');
+
+  sheet.appendRow([
+    'hajimete-protein',
+    'はじめてのプロテイン、最初の1袋の選び方｜20gあたりのランクと、試しやすい大きさで絞る',
+    '初めてプロテインを買う人向けに、値段・大きさ・名前の見かた・味・買う場所の順に絞る手順をまとめた。500g〜1.2kgで20gあたりが安い粉を、いまの楽天価格で並べた。',
+    new Date(),
+    new Date(),
+    '公開',
+    body
+  ]);
+
+  Logger.log('記事を追加しました: hajimete-protein。次に buildAllPages() を実行してください。');
+  return '記事を追加しました。次に buildAllPages() を実行してください。';
+}
+
+
+/**
+ * 記事 tsuki-ikura の本文のリンク文字を、リンク先の実際のタイトルに合わせる。
+ * 見つからなければ何も変更しない。何度実行しても同じ結果になる。
+ */
+function fixTsukiIkuraLinkLabels() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ARTICLE.SHEET_NAME);
+  const values = sheet.getDataRange().getValues();
+  const header = values[0].map(function (v) { return String(v).trim(); });
+  const idCol = header.indexOf('記事ID');
+  const bodyCol = header.indexOf('本文');
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]).trim() !== 'tsuki-ikura') continue;
+
+    const before = String(values[i][bodyCol]);
+    const after = before
+      .split('[3kgのプロテイン、実際何ヶ月もつのか](/nomu-pace/)').join('[3kgが何ヶ月もつかは、生活のパターンで決まる](/nomu-pace/)')
+      .split('[セブンのザバス、公式の値段と20gあたり](/seven-savas-nedan/)').join('[セブンイレブンのザバスの値段一覧](/seven-savas-nedan/)');
+
+    if (after === before) {
+      const message = '変更はありません（すでに直っているか、該当の文字がありません）。';
+      Logger.log(message);
+      return message;
+    }
+
+    sheet.getRange(i + 1, bodyCol + 1).setValue(after);
+    Logger.log('tsuki-ikura のリンク文字を直しました。次に buildAllPages() を実行してください。');
+    return '直しました。次に buildAllPages() を実行してください。';
+  }
+
+  const message = '記事ID「tsuki-ikura」が見つかりません。何も変更していません。';
+  Logger.log(message);
+  return message;
 }
