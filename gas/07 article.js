@@ -89,7 +89,7 @@ function buildArticlePages_(entriesById) {
   const pages = [];
 
   articles.forEach(function (article) {
-    const bodyHtml = renderArticleBody_(article.body, entriesById);
+    const bodyHtml = renderArticleBody_(article.body, entriesById) + powderGateHtml_(article.slug, entriesById);
     pages.push({
       path: article.slug + '/index.html',
       html: buildArticleHtml_(article, bodyHtml)
@@ -97,6 +97,58 @@ function buildArticlePages_(entriesById) {
   });
 
   return pages;
+}
+
+/**
+ * 「導入窓口」: ドリンク・コンビニ価格の記事の最後に、粉プロテインの入口を出す。
+ *
+ * 検索から来る人の多くは、コンビニやドリンクの値段を調べに来ている。
+ * その人たちが「毎日飲むなら粉」と比べられる場所を、記事の末尾に1つ置く。
+ * 中身は記事ごとに書かず、その日の楽天の最安から自動で作る（古くならない）。
+ *
+ * 出す記事は SLUGS だけ（粉の記事・体験の記事には出さない）。
+ * 増やしたい記事があれば SLUGS に足す。
+ * CSS は足さない（足すと全ページが再生成になるため、インラインで指定している）。
+ */
+const POWDER_GATE = {
+  SLUGS: [
+    'conbini-430', 'seven-savas-nedan', 'seven-protein-drink', 'famima-myprotein-banana',
+    'oikos', 'oikos-nedan', 'oikos-yogurt-drink', 'ultora-shake-nedan',
+    'shokuba-protein', 'shucchou-protein'
+  ],
+  // 試しやすい大きさ（500g〜1.2kg）に絞る。3kgの大袋が最安でも、最初の1袋には向かないため。
+  MIN_G: 500,
+  MAX_G: 1200,
+  COUNT: 3
+};
+
+function powderGateHtml_(slug, entriesById) {
+  if (POWDER_GATE.SLUGS.indexOf(slug) < 0) return '';
+
+  const list = Object.keys(entriesById || {})
+    .map(function (id) { return entriesById[id]; })
+    .filter(function (e) {
+      const cap = Number(e.product.capacity);
+      return e.product.form === 'パウダー' && Number(e.unitValue) > 0 && cap >= POWDER_GATE.MIN_G && cap <= POWDER_GATE.MAX_G;
+    })
+    .sort(function (a, b) { return a.unitValue - b.unitValue; })
+    .slice(0, POWDER_GATE.COUNT);
+
+  // 2つ未満なら「並べる」意味がないので出さない
+  if (list.length < 2) return '';
+
+  const low = Math.round(Number(list[0].unitValue));
+  const high = Math.round(Number(list[list.length - 1].unitValue));
+  const range = low === high ? low + '円' : low + '〜' + high + '円';
+
+  return [
+    '<div class="embed">',
+    '<div class="ttl">毎日飲むなら、粉で比べると</div>',
+    '<p style="margin:12px 0 4px">同じタンパク質20gあたりに直して並べるための、粉プロテインの最安です。楽天市場の価格（毎日更新）で、いまは1杯' + range + '。500g〜1.2kgの袋だけに絞っています。</p>',
+    list.map(function (e) { return renderItemCard_(toCard_(e)); }).join('\n'),
+    '<p style="margin:10px 0 0;font-size:12px"><a href="/naze-20g/" style="text-decoration:underline">なぜ「20gあたり」で比べるのか</a>　／　<a href="/methods/wpc/" style="text-decoration:underline">粉プロテイン（WPC）を安い順に全部見る</a></p>',
+    '</div>'
+  ].join('\n');
 }
 
 /**
