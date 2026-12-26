@@ -267,6 +267,7 @@
     - seven-savas-nedan＝セブンのザバス全部の値段（ザバス以外の比較表は外した）／conbini-430＝430ml とネットの比較（冒頭に答えと seven-savas-nedan へのリンク）／seven-protein-drink＝ザバス**以外**の8種類（タイトル変更、ネットの値段は12/26朝に更新）
     - oikos-nedan＝ドリンクの値段（タイトル・説明・冒頭に 267円・321円）／oikos-yogurt-drink＝内容量とタンパク質（12/25 に足した値段の表は外した）／oikos＝味／brands/oikos＝毎朝の最安の一覧
     - シート由来の conbini-430・oikos-nedan は GAS の「99 temp_upload」で一度だけ関数を実行して直し、ファイルは元に戻した。drafts/2026-12-25_image-and-lead-fix.js の addPriceLeads は実行不要（反映済みと同じ内容）。画像の重複の分は未実行のまま。
+    - 12/26 夕方：5記事とも本番に反映を確認し、Search Console でインデックス登録をリクエスト済み。
     - 確かめる日：1月上旬から中旬に、上の5記事の表示・順位を見る。それまでタイトルは変えない。
 
 ### 未投稿の投稿案
